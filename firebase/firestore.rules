@@ -1,0 +1,133 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function isStudent() {
+      return role() == 'student';
+    }
+
+    function isAdminOrHod() {
+      return role() in ['admin', 'hod'];
+    }
+
+    function canManageBookings() {
+      return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge'];
+    }
+
+    function canCreateBookings() {
+      return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge', 'student'];
+    }
+
+    function canReportComplaint() {
+      return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge', 'maintenance_staff'];
+    }
+
+    function canManageMaintenance() {
+      return role() in ['admin', 'hod', 'maintenance_staff'];
+    }
+
+    function canManageClassrooms() {
+      return role() in ['admin', 'hod', 'lab_incharge'];
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && canManageClassrooms();
+    }
+
+    match /timetable/{classId} {
+      allow read: if signedIn();
+      allow create, delete: if signedIn() && isAdminOrHod();
+      allow update: if signedIn() && (
+        isAdminOrHod() ||
+        (
+          role() == 'faculty' &&
+          request.auth.uid == resource.data.facultyUid &&
+          request.resource.data.status == 'CANCELLED' &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'cancellationReason', 'updatedAt'])
+        ) ||
+        (
+          role() == 'faculty' &&
+          request.resource.data.status in ['COMPLETED', 'COMPLETED_EARLY'] &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'actualCompletion', 'updatedAt'])
+        ) ||
+        (
+          role() == 'class_representative' &&
+          request.resource.data.status in ['SCHEDULED', 'ONGOING', 'COMPLETED', 'CANCELLED'] &&
+          request.resource.data.lastUpdatedBy.uid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'status',
+              'actualStartTime',
+              'actualEndTime',
+              'extendedEndTime',
+              'isExtended',
+              'remarks',
+              'history',
+              'lastUpdatedBy',
+              'updatedAt'
+            ])
+        )
+      );
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if signedIn() && (
+        (isStudent() && resource.data.ownerUid == request.auth.uid) ||
+        (!isStudent() && role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge'])
+      );
+      allow create: if signedIn() &&
+        canCreateBookings() &&
+        request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if signedIn() && canManageBookings();
+    }
+
+    match /complaints/{complaintId} {
+      allow read: if signedIn();
+      allow create: if signedIn() &&
+        canReportComplaint() &&
+        request.resource.data.reporterUid == request.auth.uid;
+      allow update, delete: if signedIn() && canManageMaintenance();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn();
+      allow update: if signedIn() &&
+        !isStudent() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['read', 'readAt']);
+      allow create, delete: if signedIn() && isAdminOrHod();
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() &&
+        (request.auth.uid == userId || isAdminOrHod());
+      allow create, update, delete: if signedIn() && isAdminOrHod();
+    }
+
+    match /departments/{departmentId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && isAdminOrHod();
+    }
+
+    match /buildings/{buildingId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && isAdminOrHod();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && isAdminOrHod();
+    }
+  }
+}

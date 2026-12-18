@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "test:rules": "npx firebase-tools emulators:exec --only firestore --project demo \"node security-rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0"
+  }
+}

@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function canReportComplaint() {
+      return request.auth.token.role in [
+        'admin',
+        'hod',
+        'faculty',
+        'class_representative',
+        'lab_incharge',
+        'maintenance_staff'
+      ];
+    }
+
+    match /complaints/{fileName} {
+      allow read: if signedIn();
+      allow create: if signedIn() &&
+        canReportComplaint() &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow update, delete: if signedIn() &&
+        request.auth.token.role in ['admin', 'hod'];
+    }
+
+    match /profiles/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}
