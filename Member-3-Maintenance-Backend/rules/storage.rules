@@ -1,0 +1,42 @@
+// =============================================================================
+// CampusSync - Firebase Storage rules (maintenance photos)
+//
+// Path:  maintenance/{uploaderUid}/{reportId}/{reports|completion}/{file}
+//
+//  - Only the uploader can write into their own folder.
+//  - Only JPG / PNG / WebP, under 5 MB.
+//  - Read: the uploader, the report's reporter, admins and maintenance staff.
+//  - Everything else is denied by default.
+//
+// NOTE: a download URL contains an access token. Anyone who is given the
+// full URL can open that image, so treat report image URLs as private.
+// =============================================================================
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function myRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    match /maintenance/{uploaderUid}/{reportId}/{allPaths=**} {
+      allow read: if signedIn() && (
+        request.auth.uid == uploaderUid ||
+        myRole() in ['admin', 'maintenance_staff'] ||
+        firestore.get(/databases/(default)/documents/maintenance_reports/$(reportId)).data.reporterId == request.auth.uid
+      );
+
+      allow create: if signedIn()
+        && request.auth.uid == uploaderUid
+        && request.resource.size > 0
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      // Lets the app clean up its own uploads when a save fails.
+      allow delete: if signedIn() && request.auth.uid == uploaderUid;
+    }
+  }
+}
