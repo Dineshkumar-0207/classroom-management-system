@@ -16,9 +16,12 @@ import {renderProfile,bindProfile} from "./views/profile.js";
 const routes={dashboard:true,campus:true,timetable:true,bookings:true,complaints:true,maintenance:true,notifications:true,profile:true};
 const router=new Router(routes,route=>{store.set({route})});
 let renderSequence=0;
+let bindCleanup=()=>{};
 
 async function renderApp(){
   const sequence=++renderSequence;
+  bindCleanup();
+  bindCleanup=()=>{};
   if(!store.state.user){loginView(user=>store.login(user));return}
   const user=store.state.user;let route=store.state.route||"dashboard";const config=roles[user.role]||roles.student;
   if(!config.nav.includes(route)){route="dashboard";store.set({route})}
@@ -35,7 +38,8 @@ async function renderApp(){
   }catch(error){content=`<section class="card pad"><h1 class="page-title">Unable to load this page</h1><p class="text-muted">${error.message||"The requested view could not be loaded."}</p></section>`}
   if(sequence!==renderSequence)return;
   shellView({user,route,content,onNavigate:target=>router.navigate(target),onLogout:()=>store.logout(),onToggleNotifications:toggleNotificationPanel});
-  bind();refreshIcons();
+  bindCleanup=bind()||(()=>{});
+  refreshIcons();
 }
 async function toggleNotificationPanel(){const existing=document.querySelector(".notification-panel");if(existing){existing.remove();return}await notificationPanel(store.state.user)}
 store.restoreSession();store.subscribe(()=>renderApp());router.start();renderApp();

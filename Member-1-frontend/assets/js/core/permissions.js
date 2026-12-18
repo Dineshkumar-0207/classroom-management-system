@@ -2,7 +2,11 @@ export const permissions = {
   admin: {
     viewBookingHistory: true,
     manageBookings: true,
+    createBooking: true,
+    cancelBooking: true,
     manageTimetable: true,
+    manageClassStatus: true,
+    extendClass: true,
     manageClassrooms: true,
     manageMaintenance: true,
     reportComplaint: true,
@@ -11,7 +15,11 @@ export const permissions = {
   hod: {
     viewBookingHistory: true,
     manageBookings: true,
+    createBooking: true,
+    cancelBooking: true,
     manageTimetable: true,
+    manageClassStatus: true,
+    extendClass: true,
     manageClassrooms: true,
     manageMaintenance: true,
     reportComplaint: true,
@@ -20,7 +28,10 @@ export const permissions = {
   faculty: {
     viewBookingHistory: true,
     manageBookings: true,
+    createBooking: true,
+    cancelBooking: true,
     completeClass: true,
+    manageClassStatus: true,
     cancelClass: true,
     reportComplaint: true,
     markNotificationRead: true
@@ -28,13 +39,20 @@ export const permissions = {
   class_representative: {
     viewBookingHistory: true,
     manageBookings: true,
+    cancelBooking: true,
+    manageClassStatus: true,
+    extendClass: true,
     completeClass: true,
+    cancelClass: false,
     reportComplaint: true,
     markNotificationRead: true
   },
   lab_incharge: {
     viewBookingHistory: true,
     manageBookings: true,
+    createBooking: true,
+    cancelBooking: true,
+    createBooking: true,
     manageClassrooms: true,
     reportComplaint: true,
     markNotificationRead: true
@@ -46,6 +64,7 @@ export const permissions = {
   },
   student: {
     viewBookingHistory: true,
+    createBooking: true,
     viewOnly: true
   }
 };

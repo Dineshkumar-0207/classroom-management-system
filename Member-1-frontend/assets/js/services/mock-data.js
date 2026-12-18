@@ -8,7 +8,7 @@ export const mockData={
   {id:"R-401",room:"C-401",building:"Innovation Hub",floor:"Third",type:"Classroom",capacity:120,status:"PENDING_RECALCULATION",department:"Common",facilities:["Projector","Smart Board","AC"],bookings:[],maintenance:[]}
  ],
  timetable:[
-  {id:"CLS-101",subject:"Data Structures",department:"CSE",section:"3A",faculty:"Dr. Arjun",room:"A-101",date:"2026-12-18",start:"10:00",end:"11:00",status:"SCHEDULED",actualCompletion:null},
+  {id:"CLS-101",subject:"Data Structures",department:"CSE",section:"3A",faculty:"Dr. Arjun",room:"A-101",date:"2026-12-18",start:"10:00",end:"11:00",status:"SCHEDULED",actualCompletion:null,originalScheduledStart:"10:00",originalScheduledEnd:"11:00",actualStartTime:null,actualEndTime:null,extendedEndTime:null,isExtended:false,remarks:"",lastUpdatedBy:null,history:[]},
   {id:"CLS-102",subject:"Database Systems",department:"CSE",section:"3B",faculty:"Dr. Meera",room:"A-102",date:"2026-12-18",start:"11:00",end:"12:00",status:"SCHEDULED",actualCompletion:null},
   {id:"CLS-103",subject:"Digital Electronics",department:"ECE",section:"2B",faculty:"Prof. Nithya",room:"A-102",date:"2026-12-18",start:"14:00",end:"15:00",status:"SCHEDULED",actualCompletion:null},
   {id:"CLS-104",subject:"Operating Systems",department:"CSE",section:"3A",faculty:"Dr. Arjun",room:"A-101",date:"2026-12-18",start:"09:00",end:"10:00",status:"ONGOING",actualCompletion:null},

@@ -3,7 +3,7 @@ export const roles={
  hod:{label:"HOD / Department Coordinator",nav:["dashboard","campus","timetable","bookings","complaints","maintenance","notifications","profile"]},
  faculty:{label:"Faculty",nav:["dashboard","campus","timetable","bookings","complaints","notifications","profile"]},
  student:{label:"Student",nav:["dashboard","campus","timetable","bookings","maintenance","notifications","profile"]},
- class_representative:{label:"Class Representative",nav:["dashboard","campus","timetable","bookings","complaints","notifications","profile"]},
+ class_representative:{label:"Student Representative",nav:["dashboard","campus","timetable","bookings","complaints","notifications","profile"]},
  lab_incharge:{label:"Lab In-charge",nav:["dashboard","campus","timetable","bookings","complaints","maintenance","notifications","profile"]},
  maintenance_staff:{label:"Maintenance Staff",nav:["dashboard","maintenance","complaints","notifications","profile"]}
 };

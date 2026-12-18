@@ -13,10 +13,18 @@ export async function searchRooms(criteria = {}) {
 }
 
 export async function createBooking(payload, actor) {
-  requirePermission(actor, "manageBookings", "Create booking");
+  requirePermission(actor, "createBooking", "Create booking");
   await delay();
   if (!payload.room || !payload.date || !payload.start || !payload.end) throw new Error("Room, date and time range are required.");
   if (payload.start >= payload.end) throw new Error("End time must be later than start time.");
+  const activeClass = mockData.timetable.find(item =>
+    item.room === payload.room &&
+    item.date === payload.date &&
+    ["SCHEDULED","ONGOING","EXTENDED"].includes(item.status) &&
+    payload.start < (item.extendedEndTime || item.actualEndTime || item.end) &&
+    payload.end > item.start
+  );
+  if (activeClass) throw new Error(`The room is occupied by ${activeClass.subject} until ${activeClass.extendedEndTime || activeClass.actualEndTime || activeClass.end}.`);
   const conflict = mockData.bookings.find(item =>
     item.room === payload.room &&
     item.date === payload.date &&
@@ -40,7 +48,7 @@ export async function getBookingHistory(actor) {
 }
 
 export async function cancelBooking(id, actor) {
-  requirePermission(actor, "manageBookings", "Cancel booking");
+  requirePermission(actor, "cancelBooking", "Cancel booking");
   await delay();
   const booking = mockData.bookings.find(item => item.id === id);
   if (!booking) throw new Error("Booking not found.");

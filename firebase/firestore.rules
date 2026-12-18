@@ -22,6 +22,10 @@ service cloud.firestore {
       return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge'];
     }
 
+    function canCreateBookings() {
+      return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge', 'student'];
+    }
+
     function canReportComplaint() {
       return role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge', 'maintenance_staff'];
     }
@@ -52,10 +56,27 @@ service cloud.firestore {
             .hasOnly(['status', 'cancellationReason', 'updatedAt'])
         ) ||
         (
-          role() in ['faculty', 'class_representative'] &&
+          role() == 'faculty' &&
           request.resource.data.status in ['COMPLETED', 'COMPLETED_EARLY'] &&
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'actualCompletion', 'updatedAt'])
+        ) ||
+        (
+          role() == 'class_representative' &&
+          request.resource.data.status in ['SCHEDULED', 'ONGOING', 'COMPLETED', 'CANCELLED'] &&
+          request.resource.data.lastUpdatedBy.uid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'status',
+              'actualStartTime',
+              'actualEndTime',
+              'extendedEndTime',
+              'isExtended',
+              'remarks',
+              'history',
+              'lastUpdatedBy',
+              'updatedAt'
+            ])
         )
       );
     }
@@ -66,7 +87,7 @@ service cloud.firestore {
         (!isStudent() && role() in ['admin', 'hod', 'faculty', 'class_representative', 'lab_incharge'])
       );
       allow create: if signedIn() &&
-        canManageBookings() &&
+        canCreateBookings() &&
         request.resource.data.ownerUid == request.auth.uid;
       allow update, delete: if signedIn() && canManageBookings();
     }

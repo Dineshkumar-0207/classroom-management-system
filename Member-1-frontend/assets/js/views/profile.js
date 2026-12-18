@@ -6,7 +6,7 @@ export function renderProfile(user) {
     hod: "HOD / Department Coordinator",
     faculty: "Faculty",
     student: "Student",
-    class_representative: "Class Representative",
+    class_representative: "Student Representative",
     lab_incharge: "Lab In-charge",
     maintenance_staff: "Maintenance Staff"
   };
