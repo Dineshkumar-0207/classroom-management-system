@@ -1,0 +1,205 @@
+// =============================================================================
+// CampusSync - Firestore security rules (Member 3's parts + placeholders)
+//
+// OWNED BY MEMBER 3 (complete):  users, notifications, maintenance_reports
+//                                (+ its `history` subcollection)
+// OWNED BY MEMBER 2 (PLACEHOLDER): classrooms, bookings, timetables,
+//                                extension_requests
+//
+// The final file lives in /firebase/firestore.rules. Merge Member 2's rules
+// over the placeholder block at the bottom before deploying.
+// =============================================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    // Profile of the caller (one cached read per request).
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function activeUser() {
+      return signedIn() && me().get('active', true) == true;
+    }
+    function roleIs(r) {
+      return activeUser() && me().role == r;
+    }
+    function isAdmin()      { return roleIs('admin'); }
+    function isStaffRole()  { return roleIs('maintenance_staff'); }
+    function isHod()        { return roleIs('hod'); }
+    // true when the update touches ONLY these fields
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      // Own profile, admins see everyone, and anyone signed in may look up ADMIN
+      // accounts (needed so a report can alert the admins).
+      allow read: if signedIn() &&
+        (request.auth.uid == uid || isAdmin() || resource.data.role == 'admin');
+
+      // Self-registration can ONLY create a plain student account.
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.role == 'student';
+
+      // Users edit their own harmless fields; only admins can change role / active / specializations.
+      allow update: if signedIn() && (
+        (request.auth.uid == uid &&
+          changedOnly(['name', 'phone', 'department', 'requestedRole', 'photoURL', 'updatedAt']))
+        || isAdmin()
+      );
+      allow delete: if false;
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && resource.data.recipientId == request.auth.uid;
+
+      // Any signed-in user may SEND a notification (the client SDK delivers
+      // them), but it must be well-formed and stamped with their own uid.
+      // Hardening for production: move sending to a Cloud Function.
+      allow create: if activeUser()
+        && request.resource.data.keys().hasOnly(['recipientId', 'type', 'title', 'message',
+             'relatedType', 'relatedId', 'read', 'createdAt', 'createdBy'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.recipientId is string
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.message.size() <= 400
+        && request.resource.data.type in [
+             'report_submitted', 'staff_assigned', 'status_updated', 'issue_resolved',
+             'classroom_available', 'booking_cancelled', 'extension_approved',
+             'extension_rejected', 'booking_affected', 'priority_changed',
+             'report_reopened', 'emergency_alert'];
+
+      // Recipients can only mark their own notifications read, or delete them.
+      allow update: if signedIn() && resource.data.recipientId == request.auth.uid
+        && changedOnly(['read', 'readAt']);
+      allow delete: if signedIn() && resource.data.recipientId == request.auth.uid;
+    }
+
+    // ---------- maintenance_reports ----------
+    match /maintenance_reports/{reportId} {
+
+      // Who can read:
+      //  - the reporter, the assigned staff member, admins
+      //  - a HOD for their own department
+      //  - anyone signed in, but ONLY for reports that currently block a
+      //    classroom ("public status": is this room under maintenance?).
+      //    Such queries must include  where("blocksClassroom","==",true).
+      allow read: if signedIn() && (
+        resource.data.blocksClassroom == true ||
+        resource.data.reporterId == request.auth.uid ||
+        resource.data.assignedTo == request.auth.uid ||
+        isAdmin() ||
+        (isHod() && resource.data.department == me().department)
+      );
+
+      allow create: if activeUser()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'Reported'
+        && request.resource.data.assignedTo == null
+        && request.resource.data.reopenCount == 0
+        && request.resource.data.blocksClassroom is bool
+        && request.resource.data.category in [
+             'classroom_facilities', 'lift', 'drinking_water', 'restroom', 'plug_points',
+             'electrical', 'fans_lights', 'projector', 'lab_equipment', 'furniture',
+             'ac', 'network', 'water_leakage', 'cleaning']
+        && request.resource.data.priority in ['Low', 'Medium', 'High']
+        // Students cannot file High directly (an admin confirms it).
+        && (request.resource.data.priority != 'High' ||
+            me().role in ['admin', 'hod', 'faculty', 'lab_incharge', 'lab_assistant'])
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 10
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.imageUrls is list
+        && request.resource.data.imageUrls.size() <= 5
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if activeUser()
+        // identity of the report can never change
+        && request.resource.data.reporterId == resource.data.reporterId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+
+          // Admins: full control (assignment, priority, verification, closing...)
+          isAdmin()
+
+          // Maintenance staff: ONLY their own assigned tasks, ONLY progress fields.
+          //   Assigned -> In Progress   or   In Progress -> Resolved
+          || (isStaffRole()
+              && resource.data.assignedTo == request.auth.uid
+              && changedOnly(['status', 'updatedAt', 'startedAt', 'resolvedAt',
+                              'resolutionNote', 'completionImageUrls', 'blocksClassroom'])
+              && ((resource.data.status == 'Assigned' && request.resource.data.status == 'In Progress')
+                  || (resource.data.status == 'In Progress' && request.resource.data.status == 'Resolved'))
+              && request.resource.data.blocksClassroom ==
+                   (resource.data.blocksClassroom && request.resource.data.status == 'In Progress'))
+
+          // Reporter: confirm the fix (Resolved -> Verified) ...
+          || (resource.data.reporterId == request.auth.uid
+              && changedOnly(['status', 'updatedAt', 'verifiedAt', 'verifiedBy', 'blocksClassroom'])
+              && resource.data.status == 'Resolved'
+              && request.resource.data.status == 'Verified'
+              && request.resource.data.blocksClassroom == false)
+
+          // ... or reopen it if the problem persists.
+          || (resource.data.reporterId == request.auth.uid
+              && changedOnly(['status', 'updatedAt', 'reopenCount', 'reopenReason',
+                              'reopenedAt', 'blocksClassroom', 'affectedBookingsNotified'])
+              && resource.data.status in ['Resolved', 'Verified', 'Closed']
+              && request.resource.data.status in ['Reported', 'Assigned']
+              && request.resource.data.reopenCount == resource.data.reopenCount + 1
+              && request.resource.data.blocksClassroom ==
+                   (resource.data.priority == 'High' && resource.data.classroomId != null))
+        );
+
+      allow delete: if false; // reports are history - never deleted
+
+      // Audit trail: append-only.
+      match /history/{entryId} {
+        function parentNow()   { return get(/databases/$(database)/documents/maintenance_reports/$(reportId)).data; }
+        function parentAfter() { return getAfter(/databases/$(database)/documents/maintenance_reports/$(reportId)).data; }
+
+        allow read: if signedIn() && (
+          isAdmin() ||
+          parentNow().reporterId == request.auth.uid ||
+          parentNow().assignedTo == request.auth.uid
+        );
+        allow create: if activeUser()
+          && request.resource.data.by == request.auth.uid
+          && (isAdmin() ||
+              parentAfter().reporterId == request.auth.uid ||
+              parentAfter().assignedTo == request.auth.uid);
+        allow update, delete: if false; // history can never be edited
+      }
+    }
+
+    // =========================================================================
+    // PLACEHOLDER - MEMBER 2 (booking backend) replaces everything below.
+    // Intentionally simple so the whole app runs during development.
+    // TODO(Member 2): lock down writes by role + validate booking overlap.
+    // =========================================================================
+    match /classrooms/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /bookings/{id} {
+      allow read: if signedIn();
+      allow write: if activeUser(); // TODO(Member 2)
+    }
+    match /timetables/{id} {
+      allow read: if signedIn();
+      allow write: if activeUser(); // TODO(Member 2)
+    }
+    match /extension_requests/{id} {
+      allow read: if signedIn();
+      allow write: if activeUser(); // TODO(Member 2)
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "campussync-maintenance-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Member 3 - maintenance reporting, notifications and admin stats for CampusSync",
+  "scripts": {
+    "test": "node --test tests/validators.test.mjs tests/analytics.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-campussync \"node --test tests/rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.12.0"
+  }
+}
